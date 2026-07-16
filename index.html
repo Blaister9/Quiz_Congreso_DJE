@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#003087">
+  <title>Quiz Feria de Servicios 2026 - Agencia Nacional de Defensa Jurídica del Estado</title>
+  <link rel="icon" type="image/png" href="assets/images/logo-defensa.png">
+  <link rel="preload" href="assets/images/bg-home.png" as="image">
+  <link rel="preload" href="assets/images/logo-defensa.png" as="image">
+  <link rel="stylesheet" href="css/styles.css?v=20260716-totem-final-5">
+  <script src="js/app.js?v=20260708-ux" defer></script>
+</head>
+<body>
+  <div class="app-bg" aria-hidden="true"></div>
+  <div id="confetti" class="confetti" aria-hidden="true"></div>
+  <div id="feedback-overlay" class="feedback-overlay" aria-live="polite" aria-atomic="true">
+    <div id="feedback-content" class="feedback-content"></div>
+  </div>
+
+  <header class="app-header">
+    <button class="icon-btn back-btn" type="button" id="back-btn" aria-label="Volver">
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/><path d="M20 12H9"/></svg>
+    </button>
+    <div class="brand">
+      <img src="assets/images/logo-defensa.png" alt="Agencia Nacional de Defensa Jurídica del Estado">
+      <div>
+        <p class="brand-kicker">Feria de Servicios 2026</p>
+        <p class="brand-title">Quiz ANDJE</p>
+      </div>
+    </div>
+    <button class="icon-btn music-btn" type="button" id="music-btn" aria-label="Desactivar música" aria-pressed="true" title="Desactivar música">
+      <span aria-hidden="true" id="music-icon" class="icon-holder"></span>
+    </button>
+  </header>
+
+  <main class="app-main" id="main-content">
+    <section class="screen screen-home active" id="s-home" data-screen="home" aria-labelledby="home-title">
+      <div class="screen-inner home-layout">
+        <div class="home-content">
+          <div class="action-panel home-actions" aria-label="Acciones principales">
+            <button class="btn btn-primary" type="button" data-nav="register"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg><span>Registrarme para participar</span><svg class="ui-icon action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
+            <button class="btn btn-secondary" type="button" data-nav="login"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg><span>Ya estoy registrado</span><svg class="ui-icon action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
+            <button class="text-btn" type="button" data-nav="lb"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M5 6H3v2a4 4 0 0 0 4 4"/><path d="M19 6h2v2a4 4 0 0 1-4 4"/></svg><span>Ver tabla de líderes</span><svg class="ui-icon action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="home-copy">
+            <p class="eyebrow">Actividad interactiva institucional</p>
+            <h1 id="home-title"><span>Feria de</span><span>Servicios 2026</span></h1>
+            <p class="lead">Participa en el quiz, elige dos direcciones de la Agencia y pon a prueba tus conocimientos sobre defensa jurídica del Estado.</p>
+          </div>
+          <div class="home-congress-mark" role="img" aria-label="Segundo Congreso de Defensa Jurídica del Estado. Innovación jurídica para la dignidad humana"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="s-register" data-screen="register" aria-labelledby="register-title" hidden>
+      <div class="screen-inner narrow">
+        <article class="card">
+          <p class="eyebrow dark">Registro de visitante</p>
+          <h2 id="register-title">Datos de participación</h2>
+          <p class="card-sub">Ingresa tus datos para iniciar el recorrido del quiz.</p>
+          <form id="register-form" novalidate>
+            <div class="field">
+              <label for="reg-name">Nombre completo</label>
+              <input id="reg-name" name="name" type="text" autocomplete="name" placeholder="Ej. María García Pérez" aria-describedby="reg-name-err" required>
+              <p class="field-error" id="reg-name-err" aria-live="polite"></p>
+            </div>
+            <div class="field">
+              <label for="reg-id">Número de identificación</label>
+              <input id="reg-id" name="identification" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej. 1012345678" aria-describedby="reg-id-err" required>
+              <p class="field-error" id="reg-id-err" aria-live="polite"></p>
+            </div>
+            <p class="form-status" id="reg-err" aria-live="polite"></p>
+            <button class="btn btn-primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg><span>Registrar visitante</span></button>
+          </form>
+        </article>
+      </div>
+    </section>
+
+    <section class="screen" id="s-registered" data-screen="registered" aria-labelledby="registered-title" hidden>
+      <div class="screen-inner narrow">
+        <article class="card result-card">
+          <p class="status-mark success" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></p>
+          <h2 id="registered-title">Registro exitoso</h2>
+          <p class="big-name" id="reg-ok-name"></p>
+          <p class="card-sub">Ahora te invitamos a realizar el recorrido por las direcciones de la Agencia. Cuando finalices, regresa a este punto para ingresar y poner a prueba tus conocimientos.</p>
+          <div class="registration-next-steps" aria-label="Pasos siguientes">
+            <div class="next-step">
+              <span class="step-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-11a7 7 0 0 1 14 0c0 6.6-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+              <span><strong>1. Realiza el recorrido</strong><small>Visita las direcciones de la Agencia.</small></span>
+            </div>
+            <div class="next-step">
+              <span class="step-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></span>
+              <span><strong>2. Regresa e ingresa</strong><small>Usa la opción de ingreso para iniciar el quiz.</small></span>
+            </div>
+          </div>
+          <div class="button-stack">
+            <button class="btn btn-primary" type="button" id="registered-finish-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Finalizar registro y volver al inicio</span></button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="screen" id="s-login" data-screen="login" aria-labelledby="login-title" hidden>
+      <div class="screen-inner narrow">
+        <article class="card">
+          <p class="eyebrow dark">Ingreso de participante</p>
+          <h2 id="login-title">Buscar registro</h2>
+          <p class="card-sub">Puedes ingresar con tu nombre completo o número de identificación.</p>
+          <form id="login-form" novalidate>
+            <div class="field">
+              <label for="login-id">Nombre completo o identificación</label>
+              <input id="login-id" name="lookup" type="text" autocomplete="name" placeholder="Tu nombre completo o número..." aria-describedby="login-id-err" required>
+              <p class="field-error" id="login-id-err" aria-live="polite"></p>
+            </div>
+            <p class="form-status" id="login-err" aria-live="polite"></p>
+            <button class="btn btn-primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg><span>Ingresar al quiz</span></button>
+          </form>
+        </article>
+      </div>
+    </section>
+
+    <section class="screen" id="s-already" data-screen="already" aria-labelledby="already-title" hidden>
+      <div class="screen-inner narrow">
+        <article class="card result-card">
+          <p class="status-mark neutral" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v6"/><path d="M12 7h.01"/></svg></p>
+          <h2 id="already-title">Participación registrada</h2>
+          <p class="card-sub" id="already-sub"></p>
+          <div class="score-badge" id="already-score" aria-live="polite"></div>
+          <div class="button-stack">
+            <button class="btn btn-primary" type="button" data-nav="lb"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/></svg><span>Ver tabla de líderes</span></button>
+            <button class="text-btn dark" type="button" data-nav="home">Volver al inicio</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="screen" id="s-cats" data-screen="cats" aria-labelledby="cats-title" hidden>
+      <div class="screen-inner wide">
+        <div class="section-heading">
+          <p class="eyebrow" id="cats-welcome">Selección de direcciones</p>
+          <h2 id="cats-title">Elige exactamente dos direcciones</h2>
+          <p class="lead small">Las preguntas se generarán aleatoriamente desde las direcciones seleccionadas.</p>
+        </div>
+        <div class="selection-status" aria-live="polite">
+          <span id="sel-counter">0 / 2 seleccionadas</span>
+        </div>
+        <div class="cats-grid" id="cats-grid" role="group" aria-label="Direcciones disponibles"></div>
+        <div class="cats-actions">
+          <button class="btn btn-primary" type="button" id="start-btn" aria-disabled="true" disabled><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg><span>Comenzar quiz</span></button>
+          <button class="text-btn" type="button" data-nav="home">Volver al inicio</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="s-quiz" data-screen="quiz" aria-labelledby="q-text" hidden>
+      <div class="screen-inner quiz-inner">
+        <div class="quiz-shell">
+          <div class="quiz-top">
+            <div class="question-meta">
+              <p class="q-num" id="q-num">Pregunta 1</p>
+              <p class="q-prog-label" id="q-prog-lbl">Pregunta 1 de 3</p>
+              <div class="prog-bar" aria-hidden="true">
+                <div class="prog-fill" id="q-prog-fill"></div>
+              </div>
+            </div>
+            <div class="cat-badge" id="q-cat-badge" aria-label="Direcciones seleccionadas">Quiz</div>
+            <div class="timer-wrap" id="timer-wrap" aria-label="Temporizador">
+              <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+                <circle class="t-track" cx="32" cy="32" r="27"></circle>
+                <circle class="t-fill" id="t-arc" cx="32" cy="32" r="27"></circle>
+              </svg>
+              <span class="t-num" id="t-num" aria-live="polite">20</span>
+            </div>
+          </div>
+          <article class="question-card">
+            <h2 class="q-text" id="q-text">...</h2>
+            <div class="ans-row" role="group" aria-label="Opciones de respuesta">
+              <button class="ans-btn ans-v" type="button" id="btn-v" data-answer="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Verdadero</span></button>
+              <button class="ans-btn ans-f" type="button" id="btn-f" data-answer="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg><span>Falso</span></button>
+            </div>
+          </article>
+          <p class="q-score" aria-live="polite">Respuestas correctas: <span id="live-score">0</span> / <span id="live-total">3</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="s-win" data-screen="win" aria-labelledby="win-title" hidden>
+      <div class="screen-inner narrow">
+        <article class="card result-card final-card final-card-featured">
+          <div class="sparks" id="sparks-win" aria-hidden="true"></div>
+          <p class="status-mark success" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 2l2.8 6 6.2.8-4.5 4.4 1.1 6.2L12 16.4 6.4 19.4l1.1-6.2L3 8.8 9.2 8z"/></svg></p>
+          <h2 id="win-title">¡Circuito completado!</h2>
+          <p class="res-msg">Has puesto tus conocimientos a prueba sobre la Agencia Nacional de Defensa Jurídica del Estado. Gracias por participar.</p>
+          <p class="final-note">Una participación destacada merece una celebración.</p>
+          <p class="res-score" id="win-score-sm">Puntaje: - / 3</p>
+          <div class="button-stack">
+            <button class="btn btn-primary" type="button" data-nav="lb"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/></svg><span>Ver tabla de líderes</span></button>
+            <button class="text-btn dark" type="button" data-nav="home">Volver al inicio</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="screen" id="s-lose" data-screen="lose" aria-labelledby="lose-title" hidden>
+      <div class="screen-inner narrow">
+        <article class="card result-card final-card final-card-general" id="lose-card">
+          <p class="status-mark neutral" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-11a7 7 0 0 1 14 0c0 6.6-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></p>
+          <h2 id="lose-title">¡Circuito completado!</h2>
+          <p class="res-msg">Has puesto tus conocimientos a prueba sobre la Agencia Nacional de Defensa Jurídica del Estado. Gracias por participar.</p>
+          <p class="final-note">Gracias por hacer parte de esta experiencia institucional.</p>
+          <p class="res-score" id="lose-score-sm">Puntaje: - / 3</p>
+          <div class="button-stack">
+            <button class="btn btn-primary" type="button" data-nav="lb"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/></svg><span>Ver tabla de líderes</span></button>
+            <button class="text-btn dark" type="button" data-nav="home">Volver al inicio</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="screen" id="s-lb" data-screen="lb" aria-labelledby="lb-title" hidden>
+      <div class="screen-inner leaderboard-inner">
+        <div class="section-heading">
+          <p class="eyebrow">Resultados del evento</p>
+          <h2 id="lb-title">Tabla de líderes</h2>
+        </div>
+        <div class="lb-list" id="lb-list" aria-live="polite"></div>
+        <div class="leaderboard-actions">
+          <button class="btn btn-primary" type="button" data-nav="home"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Volver al inicio</span></button>
+          <button class="admin-link" type="button" id="reset-btn">Reiniciar datos del evento</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

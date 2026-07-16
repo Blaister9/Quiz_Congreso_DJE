@@ -1,0 +1,22 @@
+# Sistema operativo
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Editores
+.vscode/
+.idea/
+
+# Entornos y secretos (no aplican hoy, pero se protegen por si se agregan)
+.env
+.env.*
+!.env.example
+
+# Dependencias y builds (por si el proyecto evoluciona)
+node_modules/
+dist/
+build/
+
+# Agentes y herramientas locales
+.agents/
+.claude/
