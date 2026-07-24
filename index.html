@@ -5,11 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#003087">
   <title>Quiz Feria de Servicios 2026 - Agencia Nacional de Defensa Jurídica del Estado</title>
-  <link rel="icon" type="image/png" href="assets/images/logo-defensa.png">
-  <link rel="preload" href="assets/images/bg-home.png" as="image">
+  <link rel="preload" href="assets/images/imagen_totem.png" as="image">
   <link rel="preload" href="assets/images/logo-defensa.png" as="image">
-  <link rel="stylesheet" href="css/styles.css?v=20260716-totem-final-5">
-  <script src="js/app.js?v=20260708-ux" defer></script>
+  <link rel="stylesheet" href="css/styles.css?v=20260721-frontend-services">
+  <script src="js/config.js?v=20260721" defer></script>
+  <script src="js/utils.js?v=20260721" defer></script>
+  <script src="js/adapters/local-adapter.js?v=20260721" defer></script>
+  <script src="js/adapters/api-adapter.js?v=20260721" defer></script>
+  <script src="js/services.js?v=20260721" defer></script>
+  <script src="js/app.js?v=20260721-frontend-services" defer></script>
 </head>
 <body>
   <div class="app-bg" aria-hidden="true"></div>
@@ -41,7 +45,7 @@
           <div class="action-panel home-actions" aria-label="Acciones principales">
             <button class="btn btn-primary" type="button" data-nav="register"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg><span>Registrarme para participar</span><svg class="ui-icon action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
             <button class="btn btn-secondary" type="button" data-nav="login"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg><span>Ya estoy registrado</span><svg class="ui-icon action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
-            <button class="text-btn" type="button" data-nav="lb"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M5 6H3v2a4 4 0 0 0 4 4"/><path d="M19 6h2v2a4 4 0 0 1-4 4"/></svg><span>Ver tabla de líderes</span><svg class="ui-icon action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
+            <button class="tracking-link" type="button" data-nav="results"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg><span>Participantes y resultados</span><svg class="ui-icon action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
           </div>
           <div class="home-copy">
             <p class="eyebrow">Actividad interactiva institucional</p>
@@ -70,8 +74,16 @@
               <input id="reg-id" name="identification" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej. 1012345678" aria-describedby="reg-id-err" required>
               <p class="field-error" id="reg-id-err" aria-live="polite"></p>
             </div>
+            <div class="data-policy-box">
+              <p id="data-policy-text"></p>
+              <label class="consent-control" for="reg-policy">
+                <input id="reg-policy" name="dataPolicyAccepted" type="checkbox" aria-describedby="reg-policy-err" required>
+                <span>He leído y acepto el tratamiento de mis datos personales para los fines informados.</span>
+              </label>
+              <p class="field-error" id="reg-policy-err" aria-live="polite"></p>
+            </div>
             <p class="form-status" id="reg-err" aria-live="polite"></p>
-            <button class="btn btn-primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg><span>Registrar visitante</span></button>
+            <button class="btn btn-primary" type="submit" id="register-submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg><span>Registrar visitante</span></button>
           </form>
         </article>
       </div>
@@ -114,7 +126,7 @@
               <p class="field-error" id="login-id-err" aria-live="polite"></p>
             </div>
             <p class="form-status" id="login-err" aria-live="polite"></p>
-            <button class="btn btn-primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg><span>Ingresar al quiz</span></button>
+            <button class="btn btn-primary" type="submit" id="login-submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg><span>Ingresar al quiz</span></button>
           </form>
         </article>
       </div>
@@ -128,7 +140,7 @@
           <p class="card-sub" id="already-sub"></p>
           <div class="score-badge" id="already-score" aria-live="polite"></div>
           <div class="button-stack">
-            <button class="btn btn-primary" type="button" data-nav="lb"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/></svg><span>Ver tabla de líderes</span></button>
+            <button class="tracking-link dark" type="button" data-nav="results"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>Participantes y resultados</span></button>
             <button class="text-btn dark" type="button" data-nav="home">Volver al inicio</button>
           </div>
         </article>
@@ -194,8 +206,9 @@
           <p class="res-msg">Has puesto tus conocimientos a prueba sobre la Agencia Nacional de Defensa Jurídica del Estado. Gracias por participar.</p>
           <p class="final-note">Una participación destacada merece una celebración.</p>
           <p class="res-score" id="win-score-sm">Puntaje: - / 3</p>
+          <div class="survey-mount" data-result="win"></div>
           <div class="button-stack">
-            <button class="btn btn-primary" type="button" data-nav="lb"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/></svg><span>Ver tabla de líderes</span></button>
+            <button class="tracking-link dark" type="button" data-nav="results"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>Participantes y resultados</span></button>
             <button class="text-btn dark" type="button" data-nav="home">Volver al inicio</button>
           </div>
         </article>
@@ -210,27 +223,56 @@
           <p class="res-msg">Has puesto tus conocimientos a prueba sobre la Agencia Nacional de Defensa Jurídica del Estado. Gracias por participar.</p>
           <p class="final-note">Gracias por hacer parte de esta experiencia institucional.</p>
           <p class="res-score" id="lose-score-sm">Puntaje: - / 3</p>
+          <div class="survey-mount" data-result="lose"></div>
           <div class="button-stack">
-            <button class="btn btn-primary" type="button" data-nav="lb"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/></svg><span>Ver tabla de líderes</span></button>
+            <button class="tracking-link dark" type="button" data-nav="results"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>Participantes y resultados</span></button>
             <button class="text-btn dark" type="button" data-nav="home">Volver al inicio</button>
           </div>
         </article>
       </div>
     </section>
 
-    <section class="screen" id="s-lb" data-screen="lb" aria-labelledby="lb-title" hidden>
-      <div class="screen-inner leaderboard-inner">
+    <section class="screen" id="s-results" data-screen="results" aria-labelledby="results-title" hidden>
+      <div class="screen-inner results-inner">
         <div class="section-heading">
-          <p class="eyebrow">Resultados del evento</p>
-          <h2 id="lb-title">Tabla de líderes</h2>
+          <p class="eyebrow">Seguimiento local</p>
+          <h2 id="results-title">Participantes y resultados</h2>
+          <p class="lead small">Consulta temporal para pruebas frontend. Esta vista no cuenta todavía con autenticación ni autorización administrativa.</p>
         </div>
-        <div class="lb-list" id="lb-list" aria-live="polite"></div>
-        <div class="leaderboard-actions">
+        <p class="admin-notice" role="note">Los documentos se muestran enmascarados. La seguridad administrativa y la información centralizada se implementarán en el backend.</p>
+        <div class="results-summary" id="results-summary" aria-live="polite"></div>
+        <form class="results-toolbar" id="results-filters" role="search">
+          <label><span>Buscar por nombre</span><input type="search" id="filter-name" autocomplete="off" placeholder="Nombre del participante"></label>
+          <label><span>Buscar por documento</span><input type="search" id="filter-document" inputmode="numeric" autocomplete="off" placeholder="Últimos dígitos"></label>
+          <label><span>Participación</span><select id="filter-status"><option value="all">Todos</option><option value="registered">Registrado</option><option value="in_progress">En curso</option><option value="finished">Finalizado</option></select></label>
+          <label><span>Premio</span><select id="filter-prize"><option value="all">Todos</option><option value="pending">Pendiente</option><option value="delivered">Entregado</option></select></label>
+          <label><span>Ordenar por</span><select id="results-sort"><option value="score">Puntaje</option><option value="time">Tiempo</option><option value="date">Fecha de registro</option></select></label>
+        </form>
+        <p class="form-status" id="results-status" aria-live="polite"></p>
+        <div class="results-table-wrap" id="results-table-wrap" tabindex="0" aria-label="Tabla desplazable de participantes y resultados">
+          <table class="results-table">
+            <thead><tr><th>Nombre</th><th>Documento</th><th>Fecha de registro</th><th>Hora</th><th>Participación</th><th>Puntaje</th><th>Correctas</th><th>Incorrectas</th><th>Tiempo</th><th>Finalización</th><th>Posición</th><th>Satisfacción</th><th>Comentario de mejora</th><th>Premio</th><th>Entrega del premio</th></tr></thead>
+            <tbody id="results-body"></tbody>
+          </table>
+        </div>
+        <div class="results-empty" id="results-empty" hidden></div>
+        <div class="leaderboard-actions results-actions">
           <button class="btn btn-primary" type="button" data-nav="home"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Volver al inicio</span></button>
-          <button class="admin-link" type="button" id="reset-btn">Reiniciar datos del evento</button>
+          <button class="btn btn-secondary" type="button" id="export-results"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg><span>Exportar resultados</span></button>
         </div>
       </div>
     </section>
   </main>
+
+  <dialog class="confirm-dialog" id="prize-dialog" aria-labelledby="prize-dialog-title">
+    <form method="dialog">
+      <h2 id="prize-dialog-title">Confirmar entrega del premio</h2>
+      <p>¿Confirmas que el premio fue entregado? Se registrará la fecha y hora temporal de esta acción.</p>
+      <div class="dialog-actions">
+        <button class="text-btn dark" value="cancel">Cancelar</button>
+        <button class="btn btn-primary" value="confirm" id="confirm-prize">Marcar como entregado</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

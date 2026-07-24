@@ -83,26 +83,30 @@ const QDB = {
   ],
 };
 
-const STORAGE_KEYS = {
-  regs: "djeFair3_regs",
-  scores: "djeFair3_scores",
-  music: "djeFair3_musicEnabled",
-};
 const TIMER_SECS = 20;
 const Q_PER_QUIZ = 3;
 const CIRC = 169.65;
+const { participantService, gameService, surveyService, prizeService, resultsService, preferenceService } = window.AppServices;
+const { normalizeDocument, normalizeName, maskDocument, formatDate, formatTime, formatDuration, compareRanking } = window.AppUtils;
 const state = {
-  regs: [],
-  scores: [],
   user: null,
+  gameSession: null,
   selCats: [],
   questions: [],
   qIdx: 0,
   score: 0,
+  answers: [],
   answered: false,
   timerVal: TIMER_SECS,
   timerInt: null,
+  questionDeadlineAt: null,
   currentScreen: "home",
+  isRegistering: false,
+  isLoggingIn: false,
+  isFinishing: false,
+  results: [],
+  pendingPrize: null,
+  blockClicksUntil: 0,
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -139,62 +143,22 @@ function setText(id, value) {
   if (el) el.textContent = value;
 }
 
-function normalize(value) {
-  return String(value || "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-function save() {
-  try {
-    localStorage.setItem(STORAGE_KEYS.regs, JSON.stringify(state.regs));
-    localStorage.setItem(STORAGE_KEYS.scores, JSON.stringify(state.scores));
-  } catch (error) {
-    console.warn("No fue posible guardar en localStorage.", error);
-  }
-}
-
-function load() {
-  try {
-    state.regs = JSON.parse(localStorage.getItem(STORAGE_KEYS.regs) || "[]");
-  } catch {
-    state.regs = [];
-  }
-  try {
-    state.scores = JSON.parse(localStorage.getItem(STORAGE_KEYS.scores) || "[]");
-  } catch {
-    state.scores = [];
-  }
-}
-
 function clearTransientState() {
   stopTimer();
   state.user = null;
+  state.gameSession = null;
   state.selCats = [];
   state.questions = [];
   state.qIdx = 0;
   state.score = 0;
+  state.answers = [];
   state.answered = false;
   state.timerVal = TIMER_SECS;
+  state.questionDeadlineAt = null;
+  state.isFinishing = false;
   updateCategoriesUI();
   setText("live-score", "0");
   setText("live-total", String(Q_PER_QUIZ));
-}
-
-function resetAll() {
-  state.regs = [];
-  state.scores = [];
-  clearTransientState();
-  try {
-    localStorage.removeItem(STORAGE_KEYS.regs);
-    localStorage.removeItem(STORAGE_KEYS.scores);
-  } catch (error) {
-    console.warn("No fue posible borrar localStorage.", error);
-  }
-  go("home");
 }
 
 function finishRegistration() {
@@ -222,7 +186,7 @@ function go(id) {
   const backBtn = $("#back-btn");
   backBtn.hidden = id === "home";
   backBtn.setAttribute("aria-label", `Volver a ${backTarget(id) === "home" ? "inicio" : "selección de direcciones"}`);
-  if (id === "lb") renderLeaderboard();
+  if (id === "results") renderResultsView();
   requestAnimationFrame(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     const active = $(`#s-${id}`);
@@ -247,13 +211,25 @@ function clearForm(form) {
   $$("input", form).forEach((input) => clearFieldError(input));
 }
 
-function doRegister(event) {
+function setBusy(button, busy, busyLabel) {
+  if (!button) return;
+  if (!button.dataset.label) button.dataset.label = button.querySelector("span")?.textContent || button.textContent;
+  button.disabled = busy;
+  button.setAttribute("aria-busy", String(busy));
+  const label = button.querySelector("span");
+  if (label) label.textContent = busy ? busyLabel : button.dataset.label;
+}
+
+async function doRegister(event) {
   event.preventDefault();
+  if (state.isRegistering) return;
   const form = event.currentTarget;
   const nameInput = $("#reg-name");
   const idInput = $("#reg-id");
+  const policyInput = $("#reg-policy");
+  const submit = $("#register-submit");
   const name = nameInput.value.trim().replace(/\s+/g, " ");
-  const id = idInput.value.trim();
+  const documentNumber = normalizeDocument(idInput.value);
   clearForm(form);
   setText("reg-err", "");
 
@@ -262,83 +238,110 @@ function doRegister(event) {
     nameInput.focus();
     return;
   }
-  if (!id) {
+  if (!documentNumber) {
     setFieldError(idInput, "Ingresa tu número de identificación.");
     idInput.focus();
     return;
   }
-  if (state.regs.some((record) => record.id === id)) {
-    setFieldError(idInput, "Este número de identificación ya está registrado.");
+  if (!/^\d+$/.test(documentNumber)) {
+    setFieldError(idInput, "El número de identificación solo puede contener números.");
     idInput.focus();
     return;
   }
+  if (!policyInput.checked) {
+    setFieldError(policyInput, "Debes aceptar el tratamiento de datos para continuar.");
+    policyInput.focus();
+    return;
+  }
 
-  const user = { name, id, ts: Date.now() };
-  state.regs.push(user);
-  save();
-  form.reset();
-  clearTransientState();
-  setText("reg-ok-name", name);
-  go("registered");
+  state.isRegistering = true;
+  setBusy(submit, true, "Registrando...");
+  try {
+    await participantService.register({ name, documentNumber, dataPolicyAccepted: policyInput.checked });
+    form.reset();
+    clearTransientState();
+    setText("reg-ok-name", name);
+    await new Promise((resolve) => window.setTimeout(resolve, 350));
+    state.blockClicksUntil = performance.now() + 700;
+    go("registered");
+  } catch (error) {
+    const message = error instanceof window.AppServices.AppError ? error.message : "No fue posible completar el registro. Inténtalo nuevamente.";
+    if (["DOCUMENT_REQUIRED", "DOCUMENT_INVALID", "DOCUMENT_DUPLICATE"].includes(error.code)) {
+      setFieldError(idInput, message);
+      idInput.focus();
+    } else if (error.code === "POLICY_REQUIRED") {
+      setFieldError(policyInput, message);
+      policyInput.focus();
+    } else {
+      setText("reg-err", message);
+    }
+  } finally {
+    state.isRegistering = false;
+    setBusy(submit, false, "Registrando...");
+  }
 }
 
-function doLogin(event) {
+async function doLogin(event) {
   event.preventDefault();
+  if (state.isLoggingIn) return;
   const form = event.currentTarget;
   const input = $("#login-id");
+  const submit = $("#login-submit");
   const rawValue = input.value.trim().replace(/\s+/g, " ");
-  const value = normalize(rawValue);
   clearForm(form);
   setText("login-err", "");
 
-  if (!value) {
+  if (!rawValue) {
     setFieldError(input, "Ingresa tu nombre completo o número de identificación.");
     input.focus();
     return;
   }
 
-  const idMatch = state.regs.find((record) => record.id === rawValue);
-  if (idMatch) {
-    form.reset();
-    state.user = idMatch;
-    goToQuiz();
-    return;
-  }
-
-  const nameMatches = state.regs.filter((record) => normalize(record.name) === value);
-  if (nameMatches.length === 1) {
-    form.reset();
-    state.user = nameMatches[0];
-    goToQuiz();
-    return;
-  }
-
-  if (nameMatches.length > 1) {
-    setFieldError(input, "Hay más de un participante con ese nombre. Ingresa el número de identificación.");
+  state.isLoggingIn = true;
+  setBusy(submit, true, "Buscando...");
+  try {
+    const matches = await participantService.findByLookup(rawValue);
+    if (matches.length === 1) {
+      form.reset();
+      state.user = matches[0];
+      await goToQuiz();
+      return;
+    }
+    const message = matches.length > 1
+      ? "Hay más de un participante con ese nombre. Ingresa el número de identificación."
+      : "No encontramos una coincidencia exacta. Ingresa tu nombre completo o número de identificación.";
+    setFieldError(input, message);
     input.focus();
-    return;
+  } catch {
+    setText("login-err", "No fue posible consultar los participantes. Inténtalo nuevamente.");
+  } finally {
+    state.isLoggingIn = false;
+    setBusy(submit, false, "Buscando...");
   }
-
-  setFieldError(input, "No encontramos una coincidencia exacta. Ingresa tu nombre completo o número de identificación.");
-  input.focus();
 }
 
-function goToQuiz() {
+async function goToQuiz() {
   if (!state.user) {
     go("login");
     return;
   }
 
-  const played = state.scores.find((entry) => entry.id === state.user.id);
+  const played = await gameService.getCompletedByParticipant(state.user.id);
   if (played) {
-    setText("already-sub", `${state.user.name} - Cédula: ${state.user.id}`);
+    const survey = await surveyService.findByGameSession(played.id);
+    if (!survey) {
+      state.gameSession = { ...played, progress: { finished: true } };
+      showFinalResult(played, false);
+      return;
+    }
+    setText("already-sub", `${state.user.name} · Documento ${maskDocument(state.user.documentNumber)}`);
     const score = $("#already-score");
     const big = document.createElement("div");
     const label = document.createElement("div");
     big.className = "big";
     label.className = "lbl";
-    big.textContent = `${played.score}/${played.total || Q_PER_QUIZ}`;
-    label.textContent = played.won ? "Participación destacada" : "Circuito completado";
+    big.textContent = `${played.score}/${Q_PER_QUIZ}`;
+    label.textContent = played.score >= 2 ? "Participación destacada" : "Circuito completado";
     score.replaceChildren(big, label);
     go("already");
     return;
@@ -429,7 +432,21 @@ function renderQuizCategories() {
   container.replaceChildren(...badges);
 }
 
-function startQuiz() {
+async function persistProgress(extra = {}) {
+  if (!state.gameSession?.id || state.gameSession.status === "finished") return;
+  state.gameSession = await gameService.saveProgress(state.gameSession.id, {
+    selectedCategories: state.selCats,
+    questions: state.questions,
+    questionIndex: state.qIdx,
+    score: state.score,
+    answers: state.answers,
+    answered: state.answered,
+    questionDeadlineAt: state.questionDeadlineAt,
+    ...extra,
+  });
+}
+
+async function startQuiz() {
   if (state.selCats.length !== 2) {
     updateCategoriesUI("Selecciona exactamente 2 direcciones para comenzar.");
     return;
@@ -441,16 +458,32 @@ function startQuiz() {
   state.questions = shuffle(pool).slice(0, Q_PER_QUIZ);
   state.qIdx = 0;
   state.score = 0;
+  state.answers = [];
   state.answered = false;
-  renderQuizCategories();
-  go("quiz");
-  loadQuestion();
+  try {
+    state.gameSession = await gameService.createSession(state.user.id, {
+      selectedCategories: state.selCats,
+      questions: state.questions,
+      questionIndex: 0,
+      score: 0,
+      answers: [],
+    });
+    renderQuizCategories();
+    go("quiz");
+    await loadQuestion();
+  } catch (error) {
+    updateCategoriesUI(error.code === "GAME_ALREADY_FINISHED" ? error.message : "No fue posible crear la sesión local. Inténtalo nuevamente.");
+  }
 }
 
-function loadQuestion() {
+async function loadQuestion({ resume = false } = {}) {
   stopTimer();
   state.answered = false;
   const question = state.questions[state.qIdx];
+  if (!question) {
+    await finishQuiz();
+    return;
+  }
   const card = $(".question-card");
   const current = state.qIdx + 1;
   const total = state.questions.length;
@@ -469,21 +502,26 @@ function loadQuestion() {
     btn.className = `ans-btn ${id === "btn-v" ? "ans-v" : "ans-f"}`;
   });
   $("#timer-wrap").classList.remove("urgent");
+  if (!resume || !state.questionDeadlineAt) state.questionDeadlineAt = Date.now() + TIMER_SECS * 1000;
+  await persistProgress({ answered: false, questionDeadlineAt: state.questionDeadlineAt });
   startTimer();
 }
 
 function startTimer() {
-  state.timerVal = TIMER_SECS;
-  updateTimer(TIMER_SECS);
-  state.timerInt = window.setInterval(() => {
-    state.timerVal -= 1;
+  const tick = () => {
+    state.timerVal = Math.max(0, Math.ceil((Number(state.questionDeadlineAt) - Date.now()) / 1000));
     updateTimer(state.timerVal);
     if (state.timerVal <= 5) $("#timer-wrap").classList.add("urgent");
     if (state.timerVal <= 0) {
       stopTimer();
       answer(null);
     }
-  }, 1000);
+  };
+  tick();
+  if (state.timerVal <= 0) return;
+  state.timerInt = window.setInterval(() => {
+    tick();
+  }, 250);
 }
 
 function stopTimer() {
@@ -521,13 +559,26 @@ function showFeedback(type) {
   window.setTimeout(() => overlay.classList.remove("show"), 1000);
 }
 
-function answer(userAnswer) {
+async function answer(userAnswer) {
   if (state.answered) return;
   state.answered = true;
   stopTimer();
   const question = state.questions[state.qIdx];
   const correct = userAnswer === question.a;
   if (correct) state.score += 1;
+  state.answers.push({
+    questionIndex: state.qIdx,
+    answer: userAnswer,
+    correct,
+    answeredAt: new Date().toISOString(),
+  });
+  try {
+    await persistProgress({ answered: true, questionDeadlineAt: null });
+  } catch {
+    state.answered = false;
+    setText("q-prog-lbl", "No fue posible guardar el avance. Inténtalo nuevamente.");
+    return;
+  }
 
   const trueBtn = $("#btn-v");
   const falseBtn = $("#btn-f");
@@ -543,83 +594,352 @@ function answer(userAnswer) {
   setText("live-total", String(Q_PER_QUIZ));
   showFeedback(userAnswer === null ? "timeout" : correct ? "correct" : "wrong");
 
-  window.setTimeout(() => {
+  window.setTimeout(async () => {
     state.qIdx += 1;
-    if (state.qIdx >= state.questions.length) finishQuiz();
-    else loadQuestion();
+    state.questionDeadlineAt = null;
+    if (state.qIdx >= state.questions.length) await finishQuiz();
+    else await loadQuestion();
   }, 1500);
 }
 
-function finishQuiz() {
+async function finishQuiz() {
+  if (state.isFinishing) return;
+  state.isFinishing = true;
   const score = state.score;
-  const won = score >= 2;
-  const cats = state.selCats.map((index) => CATS[index].label).join(" & ");
-  state.scores.push({
-    name: state.user.name,
-    id: state.user.id,
-    score,
-    total: Q_PER_QUIZ,
-    cats,
-    won,
-    ts: Date.now(),
-  });
-  save();
+  try {
+    const result = await gameService.finishGame(state.gameSession.id, {
+      score,
+      correctAnswers: score,
+      incorrectAnswers: Math.max(0, Q_PER_QUIZ - score),
+      categories: state.selCats.map((index) => CATS[index].label),
+    });
+    state.gameSession = { ...state.gameSession, ...result };
+    showFinalResult(result, true);
+  } catch {
+    state.isFinishing = false;
+    setText("q-prog-lbl", "No fue posible guardar el resultado. Inténtalo nuevamente.");
+  }
+}
 
-  if (won) {
-    setText("win-score-sm", `Puntaje: ${score} / ${Q_PER_QUIZ}`);
-    go("win");
+function showFinalResult(result, celebrate) {
+  const won = Number(result.score) >= 2;
+  setText(won ? "win-score-sm" : "lose-score-sm", `Puntaje: ${result.score} / ${Q_PER_QUIZ}`);
+  renderSurvey(won ? "win" : "lose");
+  go(won ? "win" : "lose");
+  if (celebrate && won) {
     launchFireworks();
     playWinSound();
     buildSparks("sparks-win");
-  } else {
-    setText("lose-score-sm", `Puntaje: ${score} / ${Q_PER_QUIZ}`);
-    go("lose");
+  } else if (celebrate) {
     playCompletionSound();
   }
 }
 
-function renderLeaderboard() {
-  const list = $("#lb-list");
-  const rows = [...state.scores].sort((a, b) => b.score - a.score || a.ts - b.ts).slice(0, 25);
+function createElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text != null) element.textContent = text;
+  return element;
+}
+
+function renderSurvey(resultType) {
+  const mount = $(`.survey-mount[data-result="${resultType}"]`);
+  const form = createElement("form", "survey-panel");
+  form.dataset.surveyForm = "true";
+  form.noValidate = true;
+  const title = createElement("h3", null, "¿Cómo calificas tu experiencia en esta actividad?");
+  const hint = createElement("p", "survey-hint", "Selecciona entre 1 y 5 estrellas. La calificación es obligatoria.");
+  const stars = createElement("div", "star-rating");
+  stars.setAttribute("role", "radiogroup");
+  stars.setAttribute("aria-label", "Calificación de satisfacción");
+  for (let rating = 1; rating <= 5; rating += 1) {
+    const button = createElement("button", "star-button", "★");
+    button.type = "button";
+    button.dataset.rating = String(rating);
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-checked", "false");
+    button.setAttribute("aria-label", `${rating} ${rating === 1 ? "estrella" : "estrellas"}`);
+    button.setAttribute("tabindex", rating === 1 ? "0" : "-1");
+    stars.append(button);
+  }
+  const selectedText = createElement("p", "selected-rating", "Ninguna calificación seleccionada");
+  selectedText.setAttribute("aria-live", "polite");
+  const commentWrap = createElement("div", "field survey-comment");
+  commentWrap.hidden = true;
+  const label = createElement("label", null, "Cuéntanos qué podríamos mejorar.");
+  label.htmlFor = `survey-comment-${resultType}`;
+  const textarea = createElement("textarea");
+  textarea.id = label.htmlFor;
+  textarea.name = "improvementComment";
+  textarea.rows = 3;
+  textarea.setAttribute("aria-describedby", `survey-comment-error-${resultType}`);
+  const commentError = createElement("p", "field-error");
+  commentError.id = `survey-comment-error-${resultType}`;
+  commentError.setAttribute("aria-live", "polite");
+  commentWrap.append(label, textarea, commentError);
+  const status = createElement("p", "form-status");
+  status.setAttribute("aria-live", "polite");
+  const submit = createElement("button", "btn btn-primary");
+  submit.type = "submit";
+  submit.append(createElement("span", null, "Enviar calificación"));
+  form.append(title, hint, stars, selectedText, commentWrap, status, submit);
+  mount.replaceChildren(form);
+}
+
+function updateSurveySelection(form, rating, focusButton = false) {
+  form.dataset.rating = String(rating);
+  const buttons = $$(".star-button", form);
+  buttons.forEach((button) => {
+    const selected = Number(button.dataset.rating) <= rating;
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-checked", String(Number(button.dataset.rating) === rating));
+    button.setAttribute("tabindex", Number(button.dataset.rating) === rating ? "0" : "-1");
+  });
+  if (focusButton) buttons[rating - 1]?.focus();
+  $(".selected-rating", form).textContent = `${rating} de 5 estrellas seleccionadas`;
+  const comment = $(".survey-comment", form);
+  comment.hidden = rating === 5;
+  const textarea = $("textarea", form);
+  textarea.required = rating < 5;
+  textarea.setAttribute("aria-required", String(rating < 5));
+  $(".field-error", comment).textContent = "";
+  $(".form-status", form).textContent = "";
+  $("button[type='submit']", form).disabled = false;
+}
+
+async function submitSurvey(form) {
+  if (form.dataset.submitting === "true" || form.dataset.submitted === "true") return;
+  const rating = Number(form.dataset.rating || 0);
+  const textarea = $("textarea", form);
+  const comment = textarea.value.trim();
+  const status = $(".form-status", form);
+  const submit = $("button[type='submit']", form);
+  status.textContent = "";
+  if (!rating) {
+    status.textContent = "Selecciona una calificación de 1 a 5 estrellas.";
+    $(".star-button", form)?.focus();
+    return;
+  }
+  if (rating < 5 && !comment) {
+    $(".field-error", form).textContent = "Para calificaciones inferiores a 5 estrellas, cuéntanos qué podríamos mejorar.";
+    textarea.focus();
+    return;
+  }
+  form.dataset.submitting = "true";
+  setBusy(submit, true, "Enviando...");
+  try {
+    await surveyService.saveSurvey({
+      participantId: state.user.id,
+      gameSessionId: state.gameSession.id,
+      rating,
+      improvementComment: comment,
+    });
+    form.dataset.submitted = "true";
+    $$("button, textarea", form).forEach((control) => { control.disabled = true; });
+    status.className = "survey-thanks";
+    status.textContent = "Gracias por ayudarnos a mejorar esta actividad.";
+    const submitLabel = submit.querySelector("span");
+    if (submitLabel) submitLabel.textContent = "Encuesta enviada";
+  } catch (error) {
+    status.textContent = error instanceof window.AppServices.AppError ? error.message : "No fue posible guardar la encuesta. Inténtalo nuevamente.";
+    form.dataset.submitting = "false";
+    setBusy(submit, false, "Enviando...");
+  }
+}
+
+function participationStatus(item) {
+  if (item.game?.status === "finished") return { value: "finished", label: "Finalizado" };
+  if (item.game?.status === "in_progress") return { value: "in_progress", label: "En curso" };
+  return { value: "registered", label: "Registrado" };
+}
+
+function renderResultsSummary(results) {
+  const finished = results.filter((item) => item.game?.status === "finished");
+  const pendingPrizes = results.filter((item) => item.prize?.status === "pending").length;
+  const ratings = results.map((item) => item.survey?.rating).filter(Number.isFinite);
+  const average = ratings.length ? (ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length).toFixed(1) : "—";
+  const values = [
+    ["Participantes", results.length],
+    ["Finalizados", finished.length],
+    ["Premios pendientes", pendingPrizes],
+    ["Satisfacción promedio", average === "—" ? average : `${average} / 5`],
+  ];
+  $("#results-summary").replaceChildren(...values.map(([label, value]) => {
+    const card = createElement("article", "summary-card");
+    card.append(createElement("strong", null, String(value)), createElement("span", null, label));
+    return card;
+  }));
+}
+
+function getFilteredResults() {
+  const nameQuery = normalizeName($("#filter-name").value);
+  const documentQuery = normalizeDocument($("#filter-document").value);
+  const status = $("#filter-status").value;
+  const prize = $("#filter-prize").value;
+  const sort = $("#results-sort").value;
+  const rows = state.results.filter((item) => {
+    const currentStatus = participationStatus(item).value;
+    const nameMatches = !nameQuery || normalizeName(item.participant.name).includes(nameQuery);
+    const documentMatches = !documentQuery || item.participant.documentNumber.includes(documentQuery);
+    const statusMatches = status === "all" || currentStatus === status;
+    const prizeMatches = prize === "all" || item.prize?.status === prize;
+    return nameMatches && documentMatches && statusMatches && prizeMatches;
+  });
+
+  rows.sort((a, b) => {
+    if (sort === "time") {
+      return Number(a.game?.totalTime ?? Number.MAX_SAFE_INTEGER) - Number(b.game?.totalTime ?? Number.MAX_SAFE_INTEGER)
+        || compareRanking(a.game || {}, b.game || {});
+    }
+    if (sort === "date") return new Date(a.participant.registeredAt) - new Date(b.participant.registeredAt);
+    return compareRanking(a.game || {}, b.game || {});
+  });
+  return rows;
+}
+
+function resultCell(text, className) {
+  const cell = createElement("td", className, text == null || text === "" ? "—" : String(text));
+  return cell;
+}
+
+function renderResultsRows() {
+  const body = $("#results-body");
+  const tableWrap = $("#results-table-wrap");
+  const empty = $("#results-empty");
+  const rows = getFilteredResults();
   if (!rows.length) {
-    const empty = document.createElement("div");
-    empty.className = "lb-empty";
-    empty.textContent = "Aún no hay puntajes registrados.";
-    list.replaceChildren(empty);
+    body.replaceChildren();
+    tableWrap.hidden = true;
+    empty.hidden = false;
+    empty.textContent = state.results.length
+      ? "No encontramos participantes que coincidan con la búsqueda o los filtros."
+      : "Aún no existen participantes registrados en el adaptador local.";
     return;
   }
 
-  const nodes = rows.map((entry, index) => {
-    const row = document.createElement("article");
-    const rank = document.createElement("div");
-    const info = document.createElement("div");
-    const nameLine = document.createElement("div");
-    const name = document.createElement("div");
-    const result = document.createElement("span");
-    const cats = document.createElement("div");
-    const score = document.createElement("div");
-
-    row.className = "lb-row";
-    rank.className = `lb-rank ${index === 0 ? "r1" : index === 1 ? "r2" : index === 2 ? "r3" : ""}`;
-    info.className = "lb-info";
-    nameLine.className = "lb-name-line";
-    name.className = "lb-name";
-    result.className = `lb-result ${entry.won ? "lb-win" : "lb-lose"}`;
-    cats.className = "lb-cat";
-    score.className = "lb-score";
-
-    rank.textContent = String(index + 1);
-    name.textContent = entry.name || "Participante";
-    result.textContent = entry.won ? "Destacado" : "Completado";
-    cats.textContent = entry.cats || "Sin direcciones registradas";
-    score.textContent = `${entry.score}/${entry.total || Q_PER_QUIZ}`;
-
-    nameLine.append(name, result);
-    info.append(nameLine, cats);
-    row.append(rank, info, score);
+  tableWrap.hidden = false;
+  empty.hidden = true;
+  body.replaceChildren(...rows.map((item) => {
+    const { participant, game, survey, prize, position } = item;
+    const status = participationStatus(item);
+    const row = document.createElement("tr");
+    const finishValue = game?.finishedAt ? `${formatDate(game.finishedAt)} ${formatTime(game.finishedAt)}` : "—";
+    const satisfaction = survey ? `${survey.rating} / 5` : "—";
+    const prizeCell = document.createElement("td");
+    if (prize) {
+      const select = document.createElement("select");
+      select.className = "prize-select";
+      select.dataset.prizeId = prize.id;
+      select.dataset.currentStatus = prize.status;
+      select.setAttribute("aria-label", `Estado del premio de ${participant.name}`);
+      [["pending", "Pendiente"], ["delivered", "Entregado"]].forEach(([value, label]) => {
+        const option = createElement("option", null, label);
+        option.value = value;
+        option.selected = value === prize.status;
+        select.append(option);
+      });
+      prizeCell.append(select);
+    } else {
+      prizeCell.textContent = "No aplica";
+    }
+    row.append(
+      resultCell(participant.name, "result-name"),
+      resultCell(maskDocument(participant.documentNumber), "masked-document"),
+      resultCell(formatDate(participant.registeredAt)),
+      resultCell(formatTime(participant.registeredAt)),
+      resultCell(status.label, `status-${status.value}`),
+      resultCell(game?.score),
+      resultCell(game?.correctAnswers),
+      resultCell(game?.incorrectAnswers),
+      resultCell(formatDuration(game?.totalTime)),
+      resultCell(finishValue),
+      resultCell(position),
+      resultCell(satisfaction),
+      resultCell(survey?.improvementComment, "comment-cell"),
+      prizeCell,
+      resultCell(prize?.deliveredAt ? `${formatDate(prize.deliveredAt)} ${formatTime(prize.deliveredAt)}` : "—"),
+    );
     return row;
-  });
-  list.replaceChildren(...nodes);
+  }));
+}
+
+async function renderResultsView() {
+  setText("results-status", "Cargando participantes...");
+  try {
+    state.results = await resultsService.getResults();
+    renderResultsSummary(state.results);
+    renderResultsRows();
+    setText("results-status", "");
+  } catch {
+    state.results = [];
+    $("#results-table-wrap").hidden = true;
+    $("#results-empty").hidden = false;
+    setText("results-empty", "No fue posible cargar los participantes. Inténtalo nuevamente.");
+    setText("results-status", "Error al cargar participantes.");
+  }
+}
+
+async function applyPrizeStatus(select) {
+  const nextStatus = select.value;
+  const currentStatus = select.dataset.currentStatus;
+  if (nextStatus === currentStatus) return;
+  if (nextStatus === "delivered") {
+    state.pendingPrize = { select, prizeId: select.dataset.prizeId };
+    $("#prize-dialog").showModal();
+    return;
+  }
+  select.disabled = true;
+  try {
+    await prizeService.updatePrizeStatus(select.dataset.prizeId, nextStatus);
+    await renderResultsView();
+  } catch {
+    select.value = currentStatus;
+    setText("results-status", "No fue posible cambiar el estado de premiación.");
+  } finally {
+    select.disabled = false;
+  }
+}
+
+async function confirmPrizeDelivery() {
+  const pending = state.pendingPrize;
+  if (!pending) return;
+  const button = $("#confirm-prize");
+  pending.select.disabled = true;
+  setBusy(button, true, "Guardando...");
+  try {
+    await prizeService.updatePrizeStatus(pending.prizeId, "delivered");
+    state.pendingPrize = null;
+    $("#prize-dialog").close();
+    await renderResultsView();
+  } catch {
+    pending.select.value = pending.select.dataset.currentStatus;
+    setText("results-status", "No fue posible cambiar el estado de premiación.");
+  } finally {
+    pending.select.disabled = false;
+    setBusy(button, false, "Guardando...");
+  }
+}
+
+async function exportResults() {
+  const button = $("#export-results");
+  setBusy(button, true, "Exportando...");
+  setText("results-status", "");
+  try {
+    const { filename, csv } = await resultsService.exportResults();
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setText("results-status", "Exportación temporal generada correctamente.");
+  } catch {
+    setText("results-status", "No fue posible exportar los resultados.");
+  } finally {
+    setBusy(button, false, "Exportando...");
+  }
 }
 
 function launchFireworks() {
@@ -716,19 +1036,19 @@ function initAudio() {
   masterGain.connect(audioCtx.destination);
 }
 
-function loadMusicPreference() {
+async function loadMusicPreference() {
   try {
-    musicEnabled = localStorage.getItem(STORAGE_KEYS.music) !== "false";
+    musicEnabled = await preferenceService.get("musicEnabled", true);
   } catch {
     musicEnabled = true;
   }
 }
 
-function saveMusicPreference() {
+async function saveMusicPreference() {
   try {
-    localStorage.setItem(STORAGE_KEYS.music, String(musicEnabled));
-  } catch (error) {
-    console.warn("No fue posible guardar la preferencia de música.", error);
+    await preferenceService.set("musicEnabled", musicEnabled);
+  } catch {
+    // La preferencia no es crítica para completar el flujo del quiz.
   }
 }
 
@@ -884,7 +1204,72 @@ function playCompletionSound() {
   playToneSequence([392, 440, 493.88, 523.25], "triangle", 0.1);
 }
 
+function handleSurveyClick(event) {
+  const button = event.target.closest(".star-button");
+  if (!button) return;
+  updateSurveySelection(button.closest("form"), Number(button.dataset.rating));
+}
+
+function handleSurveyKeydown(event) {
+  const button = event.target.closest(".star-button");
+  if (!button || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  const current = Number(button.dataset.rating);
+  const backwards = event.key === "ArrowLeft" || event.key === "ArrowDown";
+  const next = event.key === "Home" ? 1 : event.key === "End" ? 5 : Math.min(5, Math.max(1, current + (backwards ? -1 : 1)));
+  updateSurveySelection(button.closest("form"), next, true);
+}
+
+async function restoreSession() {
+  try {
+    const session = await gameService.getActiveSession();
+    if (!session) return false;
+    const participants = await participantService.getAll();
+    const participant = participants.find((item) => item.id === session.participantId);
+    if (!participant) return false;
+    state.user = participant;
+    state.gameSession = session;
+    if (session.status === "finished") {
+      const survey = await surveyService.findByGameSession(session.id);
+      if (!survey) {
+        showFinalResult(session, false);
+        return true;
+      }
+      return false;
+    }
+    const progress = session.progress || {};
+    if (!Array.isArray(progress.questions) || !progress.questions.length) return false;
+    state.selCats = progress.selectedCategories || [];
+    state.questions = progress.questions;
+    state.qIdx = Number(progress.questionIndex || 0);
+    state.score = Number(progress.score || 0);
+    state.answers = progress.answers || [];
+    state.answered = Boolean(progress.answered);
+    state.questionDeadlineAt = progress.questionDeadlineAt;
+    if (state.answered) {
+      state.qIdx += 1;
+      state.questionDeadlineAt = null;
+    }
+    renderQuizCategories();
+    updateCategoriesUI();
+    setText("cats-welcome", `Hola, ${participant.name}`);
+    go("quiz");
+    if (state.qIdx >= state.questions.length) await finishQuiz();
+    else await loadQuestion({ resume: Boolean(state.questionDeadlineAt) });
+    return true;
+  } catch {
+    setText("login-err", "No fue posible recuperar la sesión local. Puedes ingresar nuevamente.");
+    return false;
+  }
+}
+
 function bindEvents() {
+  document.addEventListener("click", (event) => {
+    if (performance.now() < state.blockClicksUntil && !event.target.closest("#register-submit")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
   $$("[data-nav]").forEach((button) => {
     button.addEventListener("click", () => go(button.dataset.nav));
   });
@@ -901,22 +1286,47 @@ function bindEvents() {
   $("#start-btn").addEventListener("click", startQuiz);
   $("#btn-v").addEventListener("click", () => answer(true));
   $("#btn-f").addEventListener("click", () => answer(false));
-  $("#reset-btn").addEventListener("click", () => {
-    if (window.confirm("¿Borrar todos los datos del evento?")) resetAll();
+  $("#main-content").addEventListener("click", handleSurveyClick);
+  $("#main-content").addEventListener("keydown", handleSurveyKeydown);
+  $("#main-content").addEventListener("submit", (event) => {
+    const form = event.target.closest("[data-survey-form]");
+    if (!form) return;
+    event.preventDefault();
+    submitSurvey(form);
+  });
+  $("#results-filters").addEventListener("input", renderResultsRows);
+  $("#results-filters").addEventListener("change", renderResultsRows);
+  $("#results-body").addEventListener("change", (event) => {
+    const select = event.target.closest(".prize-select");
+    if (select) applyPrizeStatus(select);
+  });
+  $("#export-results").addEventListener("click", exportResults);
+  $("#confirm-prize").addEventListener("click", (event) => {
+    event.preventDefault();
+    confirmPrizeDelivery();
+  });
+  $("#prize-dialog").addEventListener("close", () => {
+    if (state.pendingPrize) state.pendingPrize.select.value = state.pendingPrize.select.dataset.currentStatus;
+    state.pendingPrize = null;
   });
   $$("input").forEach((input) => {
     input.setAttribute("aria-invalid", "false");
     input.addEventListener("input", () => clearFieldError(input));
   });
+  window.addEventListener("storage", () => {
+    if (state.currentScreen === "results") renderResultsView();
+  });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  load();
-  loadMusicPreference();
+document.addEventListener("DOMContentLoaded", async () => {
+  await window.AppServices.init();
+  setText("data-policy-text", window.APP_CONFIG.dataPolicy.text);
+  await loadMusicPreference();
   renderCategories();
   bindEvents();
   updateCategoriesUI();
   updateMusicButton();
   startMusicIfAllowed();
-  go("home");
+  const restored = await restoreSession();
+  if (!restored) go("home");
 });
